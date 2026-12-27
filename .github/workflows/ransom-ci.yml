@@ -1,0 +1,37 @@
+name: Ransomware Entropy Tripwire CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11 # v4.1.1
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@0a5c61591373683505ea898e09a3ea4f39ef2b9c # v5.0.0
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: python -m pip install --upgrade pip && pip install -e ".[dev]"
+
+      - name: Run full pytest suite
+        run: pytest -v
+
+      - name: Verify enterprise mix achieves 100% TPR and 0% FPR
+        run: ransom-guard scan --dataset datasets/enterprise_mix --max-fp 0 --max-fn 0 --sarif-out reports/output/enterprise.sarif
+
+      - name: Verify clean workstation achieves 0% FPR
+        run: ransom-guard scan --dataset datasets/clean_workstation --max-fp 0 --max-fn 0
+
+      - name: Verify ROC threshold calibration
+        run: ransom-guard tune --dataset datasets/enterprise_mix
